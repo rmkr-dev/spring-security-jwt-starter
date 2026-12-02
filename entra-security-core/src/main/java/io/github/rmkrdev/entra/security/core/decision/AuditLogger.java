@@ -44,8 +44,20 @@ public final class AuditLogger implements AuthDecisionListener {
     @Override
     public void onDecision(AuthDecision decision) {
         if (log.isInfoEnabled()) {
-            log.info(format(decision));
+            log.info("{}", sanitizeLogLine(format(decision)));
         }
+    }
+
+    static String sanitizeLogLine(String value) {
+        if (value == null) {
+            return null;
+        }
+        return value.replace('\r', '_')
+                .replace('\n', '_')
+                .replace('\u007f', '_')
+                .replace('\u0085', '_')
+                .replace('\u2028', '_')
+                .replace('\u2029', '_');
     }
 
     /** The audit line for {@code decision}. */
@@ -83,9 +95,11 @@ public final class AuditLogger implements AuthDecisionListener {
                 line.append(' ');
             }
             line.append(key).append('=');
-            if (text.isEmpty() || text.chars().anyMatch(c -> c == ' ' || c == '"' || c == '=' || c < 0x20)) {
+            if (text.isEmpty() || text.chars().anyMatch(
+                    c -> c == ' ' || c == '"' || c == '=' || c < 0x20 || c == 0x7f || c == 0x85
+                            || c == 0x2028 || c == 0x2029)) {
                 line.append('"').append(text.replace("\\", "\\\\").replace("\"", "\\\"")
-                        .replaceAll("[\\x00-\\x1f]", "_")).append('"');
+                        .replaceAll("[\\x00-\\x1f\\x7f\\u0085\\u2028\\u2029]", "_")).append('"');
             }
             else {
                 line.append(text);

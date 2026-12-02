@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security & Hardening
+
+- `AuditLogger`: sanitize CR, LF, DEL (`0x7f`), NEL (`\u0085`), and Unicode line separators (`\u2028`, `\u2029`) in flat formatting and immediately before SLF4J emission to fix log injection, with regression tests (`AuditLoggerTest`, `SafeClaimLoggerTest`).
+
 ## [1.0.0] - 2026-10-22
 
 First stable release, on Spring Boot 4.1. Spring Boot 3.x services stay on 0.7.x; see
