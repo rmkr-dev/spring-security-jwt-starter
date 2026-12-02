@@ -38,11 +38,24 @@ public final class SafeClaimLogger {
                 sanitize(mask(principal.objectId())),
                 sanitize(principal.appId()),
                 sanitize(principal.tenantId()),
-                sanitize(principal.tokenVersion()),
+                normalizeVersion(principal.tokenVersion()),
                 sanitize(issuer),
                 sanitizeAll(principal.roles()),
                 principal.groups().size(),
                 sanitizeAll(principal.scopes()));
+    }
+
+    static String normalizeVersion(String value) {
+        if (value == null) {
+            return null;
+        }
+        if ("1.0".equals(value)) {
+            return "1.0";
+        }
+        if ("2.0".equals(value)) {
+            return "2.0";
+        }
+        return "other";
     }
 
     static String mask(String value) {
