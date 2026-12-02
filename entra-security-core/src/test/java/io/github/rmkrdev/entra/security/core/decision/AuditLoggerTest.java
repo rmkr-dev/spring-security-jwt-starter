@@ -9,6 +9,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -55,5 +59,31 @@ class AuditLoggerTest {
         assertThat(line).doesNotContain("\"tid\"").doesNotContain("\"oid\"");
         assertThat(new ObjectMapper().readTree(line).get("path").asString()).isEqualTo("/x\"\\\t\r\n\u0001");
         logger.onDecision(missing);
+    }
+
+    @Test
+    void flatAndOnDecisionNeutralizeControlAndUnicodeLineSeparators() {
+        AuthDecision injected = new AuthDecision(USER.timestamp(), "t\u007f1", "forbidden", "access_denied",
+                "user", "jwks", "tid-1", "oid-1", List.of("ROLE_A\u2028"), "GET", "/orders\r\n\u2029next",
+                Duration.ofMillis(2));
+        Logger logback = (Logger) LoggerFactory.getLogger("test.audit.sanitizer");
+        logback.setLevel(Level.INFO);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logback.addAppender(appender);
+        try {
+            AuditLogger flatLogger = new AuditLogger(AuditLogger.Format.FLAT, logback);
+            String formatted = flatLogger.format(injected);
+            assertThat(formatted).doesNotContain("\r").doesNotContain("\n")
+                    .doesNotContain("\u007f").doesNotContain("\u2028").doesNotContain("\u2029")
+                    .contains("traceId=\"t_1\"").contains("path=\"/orders___next\"");
+
+            flatLogger.onDecision(injected);
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.get(0).getFormattedMessage()).isEqualTo(formatted);
+        }
+        finally {
+            logback.detachAppender(appender);
+        }
     }
 }
